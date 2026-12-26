@@ -216,24 +216,26 @@ class RulesEngine
         $awsAccount = $scan->awsAccount;
         $roleArn = $awsAccount->iam_role_arn;
         $externalId = $awsAccount->external_id;
-        $region = $scan->region ?? 'us-east-1';
 
         $scannerClass = $definition['scanner'] ?? null;
 
+        // No region here: scans have no region column, and the scanners take the
+        // real region per call in executeApiCall() (S3 resolves bucket regions,
+        // IAM is global). The constructor region keeps its 'us-east-1' default,
+        // which is what the old dead read always evaluated to anyway.
         if ($scannerClass) {
             if (!class_exists($scannerClass) || !is_subclass_of($scannerClass, GenericAwsScanner::class)) {
                 throw new \Exception("Service {$service} declares an unusable scanner: {$scannerClass}");
             }
 
-            return new $scannerClass($roleArn, $externalId, $region);
+            return new $scannerClass($roleArn, $externalId);
         }
 
         return new GenericAwsScanner(
             $roleArn,
             $externalId,
-            $region,
-            $definition['client'],
-            $definition['label']
+            clientKey: $definition['client'],
+            label: $definition['label']
         );
     }
 
